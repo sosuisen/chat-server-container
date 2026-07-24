@@ -1,0 +1,46 @@
+# ローカル開発用: PostgreSQLとQuarkusサーバー(JVMモード)をまとめて起動する。
+#
+# 使い方(このディレクトリで実行):
+#
+#   cp .env.example .env   # 初回のみ。.envに鍵と管理者情報を設定する
+#   ./mvnw package
+#   docker compose up --build
+#
+# src/main/docker/Dockerfile.jvm はビルド済みの target/quarkus-app/ を
+# コピーするだけなので、先に mvnw package を実行しておくこと。
+# コード変更後も mvnw package からやり直して --build 付きで再起動する。
+#
+# JWT_VERIFY_PUBLIC_KEY等のシークレットは同じディレクトリの .env から
+# docker composeが自動で読み込む(.envはgit管理外。雛形は.env.exampleを参照)。
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: sns
+      POSTGRES_USER: sns
+      POSTGRES_PASSWORD: sns
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sns -d sns"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build:
+      context: .
+      dockerfile: src/main/docker/Dockerfile.jvm
+    ports:
+      - "8081:8081"
+    environment:
+      PORT: 8081
+      JDBC_URL: jdbc:postgresql://db:5432/sns
+      DATABASE_USERNAME: sns
+      DATABASE_PASSWORD: sns
+      # 以下は .env(git管理外)から読み込む。
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      JWT_VERIFY_PUBLIC_KEY: ${JWT_VERIFY_PUBLIC_KEY}
+      JWT_SIGN_KEY: ${JWT_SIGN_KEY}
+    depends_on:
+      db:
+        condition: service_healthy
